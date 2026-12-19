@@ -84,6 +84,12 @@ try:
             return {}
 
 except ImportError:  # pydantic optional at runtime; manual coercion fallback
+    def _safe_confidence(value) -> float:
+        try:
+            return max(0.0, min(1.0, float(value or 0)))
+        except (TypeError, ValueError):
+            return 0.0
+
     def validate_extraction(raw: dict) -> dict:  # type: ignore[misc]
         if not isinstance(raw, dict):
             return {}
@@ -96,7 +102,7 @@ except ImportError:  # pydantic optional at runtime; manual coercion fallback
             "key_leadership": [
                 m for m in raw.get("key_leadership", []) if isinstance(m, dict)
             ],
-            "data_confidence_score": max(
-                0.0, min(1.0, float(raw.get("data_confidence_score", 0) or 0))
+            "data_confidence_score": _safe_confidence(
+                raw.get("data_confidence_score", 0)
             ),
         }
