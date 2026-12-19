@@ -1,10 +1,10 @@
 """Structured output models for the lead enrichment agent.
 
-The schema mirrors the assignment brief exactly. Plain dataclasses are used
-so the pipeline runs with zero heavy dependencies; when pydantic is
-installed the same fields can be validated through ``CompanyIntel``
-(see README). Every record carries provenance (pages fetched, extraction
-method, token/cost usage) so a reviewer can audit how it was produced.
+The schema mirrors the assignment brief exactly. LLM output is validated
+against a Pydantic schema (``ExtractionSchema``) before it is merged;
+plain dataclasses carry the final record plus provenance (pages fetched,
+extraction method, token/cost usage) so a reviewer can audit how it
+was produced.
 """
 
 from __future__ import annotations
@@ -51,3 +51,52 @@ class CompanyIntel:
     def to_dict(self) -> dict:
         self.clamp_confidence()
         return asdict(self)
+
+
+# --- Pydantic validation of raw LLM output (Step 3: strict schema) ---
+try:
+    from pydantic import BaseModel, Field, field_validator
+
+    class _TeamMemberSchema(BaseModel):
+        name: str
+        role: str = ""
+        linkedin_url: str = ""
+
+    class ExtractionSchema(BaseModel):
+        """Exact field set the LLM must return; extras are ignored."""
+
+        company_overview: str = ""
+        target_audience_icp: str = ""
+        contact_points: list[str] = Field(default_factory=list)
+        key_leadership: list[_TeamMemberSchema] = Field(default_factory=list)
+        data_confidence_score: float = 0.0
+
+        @field_validator("data_confidence_score")
+        @classmethod
+        def _clamp(cls, value: float) -> float:
+            return max(0.0, min(1.0, float(value)))
+
+    def validate_extraction(raw: dict) -> dict:
+        """Validate/coerce raw LLM JSON; return {} if it does not conform."""
+        try:
+            return ExtractionSchema(**raw).model_dump()
+        except Exception:
+            return {}
+
+except ImportError:  # pydantic optional at runtime; manual coercion fallback
+    def validate_extraction(raw: dict) -> dict:  # type: ignore[misc]
+        if not isinstance(raw, dict):
+            return {}
+        return {
+            "company_overview": str(raw.get("company_overview", "")),
+            "target_audience_icp": str(raw.get("target_audience_icp", "")),
+            "contact_points": [
+                str(e) for e in raw.get("contact_points", []) if isinstance(e, str)
+            ],
+            "key_leadership": [
+                m for m in raw.get("key_leadership", []) if isinstance(m, dict)
+            ],
+            "data_confidence_score": max(
+                0.0, min(1.0, float(raw.get("data_confidence_score", 0) or 0))
+            ),
+        }

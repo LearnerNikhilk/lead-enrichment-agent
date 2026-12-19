@@ -10,6 +10,7 @@ one bad site can never crash the run.
 
 from __future__ import annotations
 
+import re
 import time
 from urllib.parse import urljoin, urlparse
 
@@ -44,12 +45,24 @@ class Crawler:
     # -- low level fetch -------------------------------------------------
     def _fetch_http(self, url: str) -> tuple[str, str]:
         """Return (html, error). Exactly one of the two is non-empty."""
-        try:
-            resp = self.session.get(url, timeout=REQUEST_TIMEOUT, allow_redirects=True)
-        except requests.Timeout:
-            return "", f"timeout fetching {url}"
-        except requests.RequestException as exc:
-            return "", f"request failed for {url}: {exc.__class__.__name__}"
+        resp = None
+        for attempt in range(3):
+            try:
+                resp = self.session.get(
+                    url, timeout=REQUEST_TIMEOUT, allow_redirects=True
+                )
+            except requests.Timeout:
+                return "", f"timeout fetching {url}"
+            except requests.RequestException as exc:
+                return "", f"request failed for {url}: {exc.__class__.__name__}"
+            if resp.status_code != 429:
+                break
+            # Rate limited: respect Retry-After (capped), else back off.
+            retry_after = resp.headers.get("Retry-After", "")
+            wait = min(float(retry_after), 10.0) if retry_after.isdigit() else 2**attempt
+            time.sleep(wait)
+        if resp is None:
+            return "", f"request failed for {url}"
         if resp.status_code == 404:
             return "", f"404 at {url}"
         if resp.status_code in (401, 403, 429):
@@ -80,7 +93,10 @@ class Crawler:
 
     def fetch(self, url: str) -> tuple[str, str]:
         html, error = self._fetch_http(url)
-        if html and len(html) < 2000 and self.use_playwright:
+        # A large HTML shell can still hold almost no visible text when
+        # the page is JS-rendered; estimate visible text by stripping tags.
+        visible = len(re.sub(r"<[^>]+>", " ", html)) if html else 0
+        if html and visible < MIN_TEXT_CHARS and self.use_playwright:
             rendered, pw_error = self._fetch_playwright(url)
             if rendered:
                 return rendered, ""

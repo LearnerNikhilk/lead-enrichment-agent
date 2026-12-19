@@ -239,12 +239,19 @@ def confidence_score(record: dict, pages_fetched: int) -> float:
     """Transparent completeness score in [0, 1]."""
     score = 0.0
     if record.get("company_overview"):
-        score += 0.30
+        score += 0.25
     if record.get("target_audience_icp"):
-        score += 0.20
+        score += 0.15
     if record.get("contact_points"):
         score += 0.20
-    if record.get("key_leadership"):
+    leaders = record.get("key_leadership") or []
+    if leaders:
         score += 0.20
+        # Full marks need a discoverable LinkedIn URL, per the brief.
+        if any(
+            (m.get("linkedin_url") if isinstance(m, dict) else m.linkedin_url)
+            for m in leaders
+        ):
+            score += 0.10
     score += min(pages_fetched, 5) * 0.02  # up to +0.10 for crawl depth
     return round(min(score, 1.0), 2)

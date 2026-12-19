@@ -82,10 +82,19 @@ def enrich_domain(domain: str, crawler: Crawler, llm: LLMExtractor) -> CompanyIn
         record.pages_fetched = [p["url"] for p in crawl["pages"]]
 
         cleaned_pages = []
+        seen_hashes: set[int] = set()
         for page in crawl["pages"]:
             cleaned = html_to_clean_text(page["html"])
+            # Redirect aliases (/about -> /company/about-postman) return
+            # identical content; keep each unique page once so token
+            # budget and pages_fetched stay honest.
+            digest = hash(cleaned["text"][:2000])
+            if digest in seen_hashes:
+                continue
+            seen_hashes.add(digest)
             cleaned["url"] = page["url"]
             cleaned_pages.append(cleaned)
+        record.pages_fetched = [p["url"] for p in cleaned_pages]
 
         if not cleaned_pages:
             record.errors.append("no pages could be fetched")
@@ -111,7 +120,12 @@ def enrich_domain(domain: str, crawler: Crawler, llm: LLMExtractor) -> CompanyIn
                 record.errors.append(llm_error)
             llm_confidence = None
 
-        record.company_overview = str(merged.get("company_overview", "")).strip()
+        overview = str(merged.get("company_overview", "")).strip()
+        # Brief asks for a concise 2-sentence summary; enforce it.
+        sentences = [s.strip() for s in overview.replace("\n", " ").split(". ") if s.strip()]
+        record.company_overview = ". ".join(sentences[:2])
+        if record.company_overview and not record.company_overview.endswith("."):
+            record.company_overview += "."
         record.target_audience_icp = str(
             merged.get("target_audience_icp", "")
         ).strip()

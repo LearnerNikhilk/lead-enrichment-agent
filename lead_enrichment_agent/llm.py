@@ -48,6 +48,7 @@ completeness based on how much relevant text was provided."""
 class LLMExtractor:
     def __init__(self) -> None:
         self.api_key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY", "")
+        self.provider = os.getenv("LLM_PROVIDER", "openai-compatible").lower()
         self.base_url = os.getenv(
             "LLM_BASE_URL", "https://api.openai.com/v1"
         ).rstrip("/")
@@ -72,6 +73,8 @@ class LLMExtractor:
         """Return (fields, usage, error). fields is {} on any failure."""
         if not self.configured:
             return {}, {}, "no LLM API key configured"
+        if self.provider == "anthropic":
+            return self._extract_anthropic(domain, cleaned_text)
         payload = {
             "model": self.model,
             "temperature": 0,
@@ -114,7 +117,63 @@ class LLMExtractor:
             fields = json.loads(content)
         except (KeyError, IndexError, TypeError, ValueError):
             return {}, usage, "LLM returned unparseable JSON"
-        return fields, usage, ""
+        from .models import validate_extraction
+
+        validated = validate_extraction(fields)
+        if not validated:
+            return {}, usage, "LLM output failed Pydantic schema validation"
+        return validated, usage, ""
+
+    def _extract_anthropic(self, domain: str, cleaned_text: str):
+        """Native Anthropic Messages API path (LLM_PROVIDER=anthropic)."""
+        try:
+            resp = requests.post(
+                "https://api.anthropic.com/v1/messages",
+                headers={
+                    "x-api-key": self.api_key,
+                    "anthropic-version": "2023-06-01",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": self.model,
+                    "max_tokens": 1024,
+                    "temperature": 0,
+                    "system": SYSTEM_PROMPT,
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": f"Company domain: {domain}\n\nWebsite text:\n{cleaned_text}",
+                        }
+                    ],
+                },
+                timeout=60,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+        except (requests.RequestException, ValueError) as exc:
+            return {}, {}, f"LLM call failed: {exc.__class__.__name__}"
+        usage_raw = data.get("usage", {}) or {}
+        usage = {
+            "prompt_tokens": usage_raw.get("input_tokens", 0),
+            "completion_tokens": usage_raw.get("output_tokens", 0),
+            "model": self.model,
+        }
+        usage["estimated_cost_usd"] = self._estimate_cost(
+            usage["prompt_tokens"], usage["completion_tokens"]
+        )
+        try:
+            text = "".join(
+                block.get("text", "") for block in data.get("content", [])
+            )
+            fields = json.loads(text[text.index("{"): text.rindex("}") + 1])
+        except (ValueError, TypeError):
+            return {}, usage, "LLM returned unparseable JSON"
+        from .models import validate_extraction
+
+        validated = validate_extraction(fields)
+        if not validated:
+            return {}, usage, "LLM output failed Pydantic schema validation"
+        return validated, usage, ""
 
 
 def search_linkedin_via_tavily(company: str, person: str) -> str:
