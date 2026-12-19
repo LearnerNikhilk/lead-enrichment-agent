@@ -15,7 +15,10 @@ EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 LINKEDIN_RE = re.compile(
     r"https?://(?:www\.)?linkedin\.com/(?:in|company)/[A-Za-z0-9\-_%]+/?"
 )
-SKIP_TAGS = {"script", "style", "svg", "noscript", "iframe", "form", "button"}
+SKIP_TAGS = {
+    "script", "style", "svg", "noscript", "iframe", "form", "button",
+    "nav", "footer", "header",
+}
 BOILERPLATE_HINTS = ("cookie", "privacy policy", "terms of service", "all rights reserved")
 
 
@@ -37,12 +40,10 @@ class _TextExtractor(HTMLParser):
             self._skip_depth += 1
         if tag == "title":
             self._in_title = True
-        if tag == "meta" and attr.get("name", "").lower() in (
-            "description",
-            "og:description",
+        if tag == "meta" and not self.meta_description and (
+            attr.get("name", "").lower() in ("description", "og:description")
+            or attr.get("property", "").lower() == "og:description"
         ):
-            self.meta_description = attr.get("content", "").strip()
-        if tag == "meta" and attr.get("property", "").lower() == "og:description":
             self.meta_description = attr.get("content", "").strip()
         if tag == "a" and attr.get("href"):
             self.links.append(attr["href"].strip())
@@ -109,7 +110,11 @@ def find_emails(text: str, domain: str) -> list[str]:
             found.append(email)
     # abuse@ inboxes are for reporting, not lead contact points.
     found = [e for e in found if not e.startswith("abuse@")]
-    on_domain = [e for e in found if e.endswith("@" + domain) or domain in e]
+    on_domain = [
+        e for e in found
+        if e.rsplit("@", 1)[-1] == domain
+        or e.rsplit("@", 1)[-1].endswith("." + domain)
+    ]
     generic = ("contact@", "sales@", "support@", "hello@", "info@", "team@")
     low_value = ("legal@", "privacy@", "security@", "noreply@", "no-reply@")
 
@@ -166,6 +171,10 @@ def find_leadership(text: str, linkedin_urls: list[str]) -> list[dict]:
             "row", "level", "security", "data", "cloud", "product",
             "platform", "team", "customer", "developer", "api",
             "open", "source", "real", "time", "machine", "learning",
+            "vulnerability", "management", "engineering", "support",
+            "sales", "marketing", "compliance", "privacy", "legal",
+            "risk", "threat", "incident", "response", "success",
+            "growth", "revenue", "operations", "finance", "people",
         }
         if any(part.lower() in stopwords for part in name.split()):
             return

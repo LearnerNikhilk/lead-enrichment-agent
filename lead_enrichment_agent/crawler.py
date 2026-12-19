@@ -72,6 +72,8 @@ class Crawler:
         content_type = resp.headers.get("Content-Type", "")
         if "html" not in content_type and "text" not in content_type:
             return "", f"non-HTML content ({content_type}) at {url}"
+        if not resp.text.strip():
+            return "", f"empty response body at {url}"
         return resp.text, ""
 
     def _fetch_playwright(self, url: str) -> tuple[str, str]:
@@ -97,10 +99,12 @@ class Crawler:
         # the page is JS-rendered; estimate visible text by stripping tags.
         visible = len(re.sub(r"<[^>]+>", " ", html)) if html else 0
         if html and visible < MIN_TEXT_CHARS and self.use_playwright:
-            rendered, pw_error = self._fetch_playwright(url)
+            rendered, _pw_error = self._fetch_playwright(url)
             if rendered:
                 return rendered, ""
-            error = pw_error or error
+            # Keep the HTTP HTML: a failed render must not discard a
+            # page we already fetched successfully.
+            return html, ""
         if not html and self.use_playwright and "404" not in error:
             rendered, _ = self._fetch_playwright(url)
             if rendered:
@@ -148,7 +152,9 @@ class Crawler:
         Returns {pages: [{url, html}], errors: [...]} and never raises.
         """
         domain = domain.strip().lower().replace("https://", "").replace("http://", "")
-        domain = domain.split("/")[0]
+        domain = domain.split("/")[0].split("@")[-1]
+        if domain.startswith("www."):
+            domain = domain[4:]
         pages: list[dict] = []
         errors: list[str] = []
 

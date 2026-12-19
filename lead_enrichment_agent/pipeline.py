@@ -7,6 +7,7 @@ instead of crashing the run (Step 4: Fallback & Resilience).
 
 from __future__ import annotations
 
+import hashlib
 import logging
 
 from .crawler import Crawler
@@ -82,13 +83,13 @@ def enrich_domain(domain: str, crawler: Crawler, llm: LLMExtractor) -> CompanyIn
         record.pages_fetched = [p["url"] for p in crawl["pages"]]
 
         cleaned_pages = []
-        seen_hashes: set[int] = set()
+        seen_hashes: set[str] = set()
         for page in crawl["pages"]:
             cleaned = html_to_clean_text(page["html"])
             # Redirect aliases (/about -> /company/about-postman) return
             # identical content; keep each unique page once so token
             # budget and pages_fetched stay honest.
-            digest = hash(cleaned["text"][:2000])
+            digest = hashlib.sha256(cleaned["text"][:2000].encode()).hexdigest()
             if digest in seen_hashes:
                 continue
             seen_hashes.add(digest)

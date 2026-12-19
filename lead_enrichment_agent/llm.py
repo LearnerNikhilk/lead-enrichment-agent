@@ -1,7 +1,8 @@
 """LLM structured extraction (Step 3) with cost tracking (bonus).
 
-Provider-agnostic: any OpenAI-compatible chat-completions endpoint works
-(OpenAI, Groq, Together AI, local Ollama) via environment variables --
+Provider-agnostic: OpenAI, Anthropic (native Messages API), and any
+OpenAI-compatible endpoint (Groq, Together AI, local Ollama) work via
+environment variables --
 see .env.example. The model is constrained to a strict JSON schema and
 instructed to extract only facts present in the supplied text.
 
@@ -66,8 +67,14 @@ class LLMExtractor:
         return bool(self.api_key)
 
     def _estimate_cost(self, prompt_tokens: int, completion_tokens: int) -> float:
-        price_in = float(os.getenv("LLM_PRICE_INPUT_PER_1M", "0") or 0)
-        price_out = float(os.getenv("LLM_PRICE_OUTPUT_PER_1M", "0") or 0)
+        def _price(name: str) -> float:
+            try:
+                return float(os.getenv(name, "0") or 0)
+            except ValueError:
+                return 0.0
+
+        price_in = _price("LLM_PRICE_INPUT_PER_1M")
+        price_out = _price("LLM_PRICE_OUTPUT_PER_1M")
         if not price_in and self.model in PRICE_TABLE:
             price_in, price_out = PRICE_TABLE[self.model]
         return round(
@@ -104,6 +111,19 @@ class LLMExtractor:
                 json=payload,
                 timeout=60,
             )
+            if resp.status_code == 400:
+                # Some OpenAI-compatible providers reject response_format;
+                # retry once without it (Pydantic still validates output).
+                payload.pop("response_format", None)
+                resp = requests.post(
+                    f"{self.base_url}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {self.api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                    timeout=60,
+                )
             resp.raise_for_status()
             data = resp.json()
         except (requests.RequestException, ValueError) as exc:
@@ -195,8 +215,8 @@ def search_linkedin_via_tavily(company: str, person: str) -> str:
     try:
         resp = requests.post(
             "https://api.tavily.com/search",
+            headers={"Authorization": f"Bearer {api_key}"},
             json={
-                "api_key": api_key,
                 "query": f"{person} {company} LinkedIn",
                 "max_results": 3,
             },
