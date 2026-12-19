@@ -171,6 +171,15 @@ def enrich_domain(domain: str, crawler: Crawler, llm: LLMExtractor) -> CompanyIn
 def enrich_domains(
     domains: list[str], use_playwright: bool = False
 ) -> list[CompanyIntel]:
+    if not use_playwright:
+        # Auto-enable headless rendering when Playwright is installed,
+        # so JS-heavy pages work without an extra flag.
+        try:
+            import playwright  # noqa: F401
+
+            use_playwright = True
+        except ImportError:
+            use_playwright = False
     crawler = Crawler(use_playwright=use_playwright)
     llm = LLMExtractor()
     if not llm.configured:

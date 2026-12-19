@@ -107,13 +107,20 @@ def find_emails(text: str, domain: str) -> list[str]:
             continue
         if email not in found:
             found.append(email)
+    # abuse@ inboxes are for reporting, not lead contact points.
+    found = [e for e in found if not e.startswith("abuse@")]
     on_domain = [e for e in found if e.endswith("@" + domain) or domain in e]
     generic = ("contact@", "sales@", "support@", "hello@", "info@", "team@")
-    ranked = sorted(
-        on_domain or found,
-        key=lambda e: (0 if e.startswith(generic) else 1, e),
-    )
-    return ranked[:10]
+    low_value = ("legal@", "privacy@", "security@", "noreply@", "no-reply@")
+
+    def rank(email: str) -> tuple[int, str]:
+        if email.startswith(generic):
+            return (0, email)
+        if email.startswith(low_value):
+            return (2, email)
+        return (1, email)
+
+    return sorted(on_domain or found, key=rank)[:10]
 
 
 def find_linkedin_urls(text: str, links: list[str]) -> list[str]:
