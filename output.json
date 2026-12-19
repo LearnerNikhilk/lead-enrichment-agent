@@ -1,0 +1,97 @@
+[
+  {
+    "domain": "postman.com",
+    "company_overview": "Move from development to production faster, with higher accuracy and fewer tokens. Context, simulation, and verification for every agent.",
+    "target_audience_icp": "Developers and engineering teams",
+    "contact_points": [
+      "info@postman.com",
+      "info-jp@postman.com"
+    ],
+    "key_leadership": [
+      {
+        "name": "Abhinav Asthana",
+        "role": "CEO",
+        "linkedin_url": ""
+      }
+    ],
+    "data_confidence_score": 1.0,
+    "pages_fetched": [
+      "https://postman.com",
+      "https://postman.com/company/about-postman",
+      "https://postman.com/about",
+      "https://postman.com/about-us",
+      "https://postman.com/team",
+      "https://postman.com/leadership"
+    ],
+    "extraction_method": "heuristic-fallback",
+    "errors": [],
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "estimated_cost_usd": 0.0,
+      "model": ""
+    }
+  },
+  {
+    "domain": "supabase.com",
+    "company_overview": "Build production-grade applications with a Postgres database, Authentication, instant APIs, Realtime, Functions, Storage and Vector embeddings. Start for free.",
+    "target_audience_icp": "Developers and engineering teams",
+    "contact_points": [
+      "abuse@supabase.com",
+      "help-events@supabase.com",
+      "legal@supabase.com",
+      "privacy@supabase.com",
+      "security@supabase.com"
+    ],
+    "key_leadership": [],
+    "data_confidence_score": 0.8,
+    "pages_fetched": [
+      "https://supabase.com",
+      "https://supabase.com/about",
+      "https://supabase.com/solutions/innovation-teams",
+      "https://supabase.com/company",
+      "https://supabase.com/contact/sales",
+      "https://supabase.com/contact-us"
+    ],
+    "extraction_method": "heuristic-fallback",
+    "errors": [
+      "404 at https://supabase.com/about-us",
+      "404 at https://supabase.com/team",
+      "404 at https://supabase.com/leadership"
+    ],
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "estimated_cost_usd": 0.0,
+      "model": ""
+    }
+  },
+  {
+    "domain": "vapi.ai",
+    "company_overview": "Build, test, and deploy advanced voice AI agents in minutes with Vapi. The platform for developers creating conversational voice AI.",
+    "target_audience_icp": "Developers and engineering teams",
+    "contact_points": [],
+    "key_leadership": [],
+    "data_confidence_score": 0.56,
+    "pages_fetched": [
+      "https://vapi.ai",
+      "https://vapi.ai/pricing",
+      "https://vapi.ai/customers"
+    ],
+    "extraction_method": "heuristic-fallback",
+    "errors": [
+      "404 at https://vapi.ai/about",
+      "404 at https://vapi.ai/about-us",
+      "404 at https://vapi.ai/team",
+      "404 at https://vapi.ai/leadership",
+      "404 at https://vapi.ai/company",
+      "404 at https://vapi.ai/contact"
+    ],
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "estimated_cost_usd": 0.0,
+      "model": ""
+    }
+  }
+]
