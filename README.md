@@ -36,7 +36,7 @@ output.csv       Same sample output in CSV form
 | Automated browsing & subpage discovery | `crawler.py` discovers relevant links from the homepage, falls back to candidate paths, prioritises about/team/company/contact pages |
 | JS-rendered content | `--use-playwright` renders thin/JS-shell pages in headless Chromium |
 | Token optimisation | Raw HTML is never sent to the LLM; only cleaned, deduped, length-capped text (max 12k chars/domain) |
-| Structured LLM output | Strict JSON schema prompt, temperature 0, `response_format=json_object`, fields validated/merged in `pipeline.py` |
+| Structured LLM output | Strict JSON schema prompt, temperature 0, `response_format=json_object`, output validated against a Pydantic `ExtractionSchema` before merging |
 | Fallback & resilience | 404s, timeouts, bot blocks (401/403/429), non-HTML and LLM failures are recorded per domain; the run never crashes and always emits a record |
 | No-key fallback | Without an API key, a deterministic extractor still produces overview/ICP/contacts/leadership from page content |
 | Cost tracking (bonus) | Prompt/completion tokens + estimated USD cost logged per domain and totalled in the CLI |
@@ -60,13 +60,17 @@ cp .env.example .env             # then add your LLM API key
 
 ### Environment variables (`.env`)
 
-Any OpenAI-compatible provider works — OpenAI, Groq, Together AI, or a
-local Ollama server:
+OpenAI, Anthropic (native Messages API), Groq, Together AI, or a local
+Ollama server all work:
 
 ```env
 LLM_API_KEY=sk-...                       # or gsk_... for Groq
 LLM_BASE_URL=https://api.openai.com/v1   # Groq: https://api.groq.com/openai/v1
 LLM_MODEL=gpt-4o-mini                    # Groq: llama-3.3-70b-versatile
+# Anthropic alternative:
+# LLM_PROVIDER=anthropic
+# LLM_API_KEY=sk-ant-...
+# LLM_MODEL=claude-3-5-haiku-latest
 # TAVILY_API_KEY=tvly-...                # optional, LinkedIn search bonus
 ```
 
@@ -100,7 +104,7 @@ python main.py --use-playwright postman.com
   "key_leadership": [
     {"name": "Abhinav Asthana", "role": "CEO", "linkedin_url": ""}
   ],
-  "data_confidence_score": 1.0,
+  "data_confidence_score": 0.9,
   "pages_fetched": ["https://postman.com", "..."],
   "extraction_method": "llm:gpt-4o-mini+heuristic-merge",
   "errors": [],

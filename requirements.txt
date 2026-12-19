@@ -1,5 +1,4 @@
 requests>=2.31
+pydantic>=2.0
 # Optional: headless-browser rendering for JS-heavy pages
 # playwright>=1.44
-# Optional: schema validation / structured outputs
-# pydantic>=2.0
