@@ -35,7 +35,6 @@
     "company_overview": "Build production-grade applications with a Postgres database, Authentication, instant APIs, Realtime, Functions, Storage and Vector embeddings. Start for free.",
     "target_audience_icp": "Developers and engineering teams",
     "contact_points": [
-      "abuse@supabase.com",
       "help-events@supabase.com",
       "legal@supabase.com",
       "privacy@supabase.com",

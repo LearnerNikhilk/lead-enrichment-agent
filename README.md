@@ -78,10 +78,10 @@ If no key is configured the agent still runs end-to-end using its
 deterministic fallback extractor (the committed `output.json` sample
 was generated that way; add a key and re-run for full LLM extraction).
 
-Optional JS rendering:
+Headless rendering is auto-enabled when Playwright is installed; install
+the browser binary once:
 
 ```bash
-pip install playwright
 playwright install chromium
 ```
 
