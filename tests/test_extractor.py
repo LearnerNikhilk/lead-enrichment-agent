@@ -55,7 +55,30 @@ def test_confidence_score_bounds():
         "company_overview": "x",
         "target_audience_icp": "y",
         "contact_points": ["a@b.com"],
-        "key_leadership": [{"name": "Jane Doe"}],
+        "key_leadership": [
+            {"name": "Jane Doe", "linkedin_url": "https://linkedin.com/in/jane"}
+        ],
     }
     assert confidence_score(full, pages_fetched=5) == 1.0
     assert confidence_score({}, pages_fetched=0) == 0.0
+    # Leadership without a LinkedIn URL cannot reach full marks.
+    no_linkedin = dict(full, key_leadership=[{"name": "Jane Doe"}])
+    assert confidence_score(no_linkedin, pages_fetched=5) == 0.9
+
+
+def test_validate_extraction_schema():
+    from lead_enrichment_agent.models import validate_extraction
+
+    ok = validate_extraction(
+        {
+            "company_overview": "Acme builds APIs. For developers.",
+            "target_audience_icp": "Developers",
+            "contact_points": ["sales@acme.com"],
+            "key_leadership": [{"name": "Jane Doe", "role": "CEO"}],
+            "data_confidence_score": 1.7,  # must clamp to 1.0
+            "unexpected_field": "ignored",
+        }
+    )
+    assert ok["data_confidence_score"] == 1.0
+    assert ok["key_leadership"][0]["name"] == "Jane Doe"
+    assert validate_extraction("not a dict") == {}
